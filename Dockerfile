@@ -1,4 +1,4 @@
-# YMH421 — Spark + Jupyter çalışma ortamı
+# YMH421: Spark + Jupyter çalışma ortamı
 # Python 3.12 + OpenJDK 17 + PySpark 3.5.8 + GraphFrames 0.12.3 + Kafka connector
 FROM python:3.12-slim-bookworm
 
@@ -14,8 +14,7 @@ ENV JAVA_HOME=/opt/java \
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
-# GraphFrames ve Kafka JVM bağımlılıklarını imaj build edilirken indir:
-# sunum günü internet bağlantısına gerek kalmasın.
+# GraphFrames ve Kafka JVM bağımlılıklarını build sırasında önden indir (offline çalışma için)
 COPY common/ /tmp/warm/common/
 RUN cd /tmp/warm && python -c "from common.spark_utils import get_spark; get_spark('warmup').stop()" \
  && rm -rf /tmp/warm

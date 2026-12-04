@@ -59,7 +59,10 @@ def ensure_topic(bootstrap: str, topic: str, partitions: int) -> None:
 
 
 def load_events(from_step: int, to_step: int, seed: int) -> list[dict]:
-    dataset = ds.dataset(ROOT / "data" / "processed" / "txs", format="parquet")
+    path = ROOT / "data" / "processed" / "txs"
+    if not path.exists():
+        return []
+    dataset = ds.dataset(path, format="parquet")
     table = dataset.to_table(
         columns=FIELDS,
         filter=(ds.field("time_step") >= from_step) & (ds.field("time_step") <= to_step),
@@ -98,6 +101,7 @@ def main() -> int:
     current_step = None
     t0 = time.time()
     print(f"[producer] {len(events)} işlem, adım {a.from_step}-{a.to_step}, {a.rate}/sn -> {a.bootstrap}/{a.topic}")
+    next_t = time.monotonic()
     try:
         for ev in events:
             if ev["time_step"] != current_step:
@@ -105,6 +109,7 @@ def main() -> int:
                     producer.flush()
                     print(f"[producer] adım {current_step} bitti | toplam {sent} | geç {late}")
                     time.sleep(a.step_pause)
+                    next_t = time.monotonic()
                 current_step = ev["time_step"]
             event_time = datetime.now(timezone.utc)
             if rng.random() < a.late_ratio:
@@ -117,7 +122,12 @@ def main() -> int:
             if a.limit and sent >= a.limit:
                 break
             if interval:
-                time.sleep(interval)
+                next_t += interval
+                sleep_s = next_t - time.monotonic()
+                if sleep_s > 0:
+                    time.sleep(sleep_s)
+                else:
+                    next_t = time.monotonic()
     except KeyboardInterrupt:
         print("\n[producer] durduruldu")
     finally:

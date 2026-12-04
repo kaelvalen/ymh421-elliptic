@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Elliptic++ veri setini (≈1.6 GB) data/raw/ altına indirir ve SHA-256 ile doğrular.
+# Elliptic++ veri setini (~1.6 GB) data/raw/ altına indirir ve SHA-256 ile doğrular.
 # Kaynak: https://github.com/git-disl/EllipticPlusPlus (Git LFS)
 set -euo pipefail
 
@@ -26,14 +26,14 @@ for entry in "${FILES[@]}"; do
   IFS='|' read -r name folder hash <<< "$entry"
   out="$DEST/$name"
   if [[ -f "$out" && "$(sha "$out")" == "$hash" ]]; then
-    echo "✓ $name (zaten var)"; continue
+    echo "[OK] $name (zaten var)"; continue
   fi
-  echo "↓ $name"
+  echo "[..] $name indiriliyor"
   curl -L --fail --retry 3 --progress-bar -o "$out" "$BASE/$folder/$name"
   if [[ "$(sha "$out")" != "$hash" ]]; then
-    echo "✗ $name: SHA-256 uyuşmuyor. GitHub LFS kotası dolmuş olabilir; README'deki Google Drive yolunu kullanın." >&2
+    echo "[HATA] $name: SHA-256 uyuşmuyor. GitHub LFS kotası dolmuş olabilir; README'deki Google Drive bağlantısını kullanın." >&2
     exit 1
   fi
-  echo "✓ $name"
+  echo "[OK] $name"
 done
-echo "Tamam: $(du -sh "$DEST" | cut -f1) → $DEST"
+echo "Tamam: $(du -sh "$DEST" | cut -f1) -> $DEST"

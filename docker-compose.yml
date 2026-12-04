@@ -3,7 +3,7 @@ services:
     image: apache/kafka:4.3.2
     container_name: ymh421-kafka
     ports:
-      - "9094:9094"            # host'tan erişim (ör. producer'ı host'ta çalıştırmak için)
+      - "127.0.0.1:9094:9094"            # host'tan erişim (ör. producer'ı host'ta çalıştırmak için)
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller          # KRaft: ZooKeeper yok
@@ -32,8 +32,8 @@ services:
       kafka:
         condition: service_healthy
     ports:
-      - "8888:8888"            # JupyterLab
-      - "4040-4045:4040-4045"  # Spark UI (notebook başına bir port)
+      - "127.0.0.1:8888:8888"            # JupyterLab
+      - "127.0.0.1:4040-4045:4040-4045"  # Spark UI (notebook başına bir port)
     environment:
       KAFKA_BOOTSTRAP: kafka:9092
       KAFKA_TOPIC: btc-tx
