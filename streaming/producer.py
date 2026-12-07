@@ -7,6 +7,7 @@ Spark tarafında stream-static join ile feature tablosundan eklenir.
 Kullanım:
     python streaming/producer.py --rate 300 --step-pause 5
 """
+
 from __future__ import annotations
 
 import argparse
@@ -15,7 +16,7 @@ import os
 import random
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pyarrow.dataset as ds
@@ -24,19 +25,37 @@ from kafka.admin import KafkaAdminClient, NewTopic
 from kafka.errors import TopicAlreadyExistsError
 
 ROOT = Path(__file__).resolve().parents[1]
-FIELDS = ["txId", "time_step", "size", "fees", "num_input_addresses",
-          "num_output_addresses", "out_BTC_total"]
+FIELDS = [
+    "txId",
+    "time_step",
+    "size",
+    "fees",
+    "num_input_addresses",
+    "num_output_addresses",
+    "out_BTC_total",
+]
 
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--bootstrap", default=os.environ.get("KAFKA_BOOTSTRAP", "localhost:9092"))
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument(
+        "--bootstrap", default=os.environ.get("KAFKA_BOOTSTRAP", "localhost:9092")
+    )
     p.add_argument("--topic", default=os.environ.get("KAFKA_TOPIC", "btc-tx"))
     p.add_argument("--from-step", type=int, default=35)
     p.add_argument("--to-step", type=int, default=49)
     p.add_argument("--rate", type=float, default=300.0, help="saniyede mesaj")
-    p.add_argument("--step-pause", type=float, default=3.0, help="zaman adımları arası bekleme (sn)")
-    p.add_argument("--limit", type=int, default=0, help="toplam mesaj sınırı (0 = sınırsız)")
+    p.add_argument(
+        "--step-pause",
+        type=float,
+        default=3.0,
+        help="zaman adımları arası bekleme (sn)",
+    )
+    p.add_argument(
+        "--limit", type=int, default=0, help="toplam mesaj sınırı (0 = sınırsız)"
+    )
     p.add_argument("--partitions", type=int, default=3)
     p.add_argument("--seed", type=int, default=42)
     return p.parse_args()
@@ -45,7 +64,9 @@ def parse_args() -> argparse.Namespace:
 def ensure_topic(bootstrap: str, topic: str, partitions: int) -> None:
     admin = KafkaAdminClient(bootstrap_servers=bootstrap, client_id="elliptic-admin")
     try:
-        admin.create_topics([NewTopic(name=topic, num_partitions=partitions, replication_factor=1)])
+        admin.create_topics(
+            [NewTopic(name=topic, num_partitions=partitions, replication_factor=1)]
+        )
         print(f"[producer] topic oluşturuldu: {topic} ({partitions} partition)")
     except TopicAlreadyExistsError:
         pass
@@ -60,7 +81,8 @@ def load_events(from_step: int, to_step: int, seed: int) -> list[dict]:
     dataset = ds.dataset(path, format="parquet")
     table = dataset.to_table(
         columns=FIELDS,
-        filter=(ds.field("time_step") >= from_step) & (ds.field("time_step") <= to_step),
+        filter=(ds.field("time_step") >= from_step)
+        & (ds.field("time_step") <= to_step),
     )
     rows = table.to_pylist()
     rng = random.Random(seed)
@@ -70,7 +92,7 @@ def load_events(from_step: int, to_step: int, seed: int) -> list[dict]:
     ordered = []
     for step in sorted(by_step):
         bucket = by_step[step]
-        rng.shuffle(bucket)          # adım içinde sıra rastgele, adımlar arası sıra korunur
+        rng.shuffle(bucket)  # adım içinde sıra rastgele, adımlar arası sıra korunur
         ordered.extend(bucket)
     return ordered
 
@@ -79,7 +101,10 @@ def main() -> int:
     a = parse_args()
     events = load_events(a.from_step, a.to_step, a.seed)
     if not events:
-        print("[producer] gönderilecek kayıt yok; önce 01 notebook'unu çalıştırın.", file=sys.stderr)
+        print(
+            "[producer] gönderilecek kayıt yok; önce 01 notebook'unu çalıştırın.",
+            file=sys.stderr,
+        )
         return 1
     ensure_topic(a.bootstrap, a.topic, a.partitions)
 
@@ -94,7 +119,9 @@ def main() -> int:
     sent = 0
     current_step = None
     t0 = time.time()
-    print(f"[producer] {len(events)} işlem, adım {a.from_step}-{a.to_step}, {a.rate}/sn -> {a.bootstrap}/{a.topic}")
+    print(
+        f"[producer] {len(events)} işlem, adım {a.from_step}-{a.to_step}, {a.rate}/sn -> {a.bootstrap}/{a.topic}"
+    )
     next_t = time.monotonic()
     try:
         for ev in events:
@@ -106,7 +133,7 @@ def main() -> int:
                     next_t = time.monotonic()
                 current_step = ev["time_step"]
             msg = {k: ev[k] for k in FIELDS}
-            msg["event_time"] = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+            msg["event_time"] = datetime.now(UTC).isoformat(timespec="milliseconds")
             producer.send(a.topic, key=ev["txId"], value=msg)
             sent += 1
             if a.limit and sent >= a.limit:

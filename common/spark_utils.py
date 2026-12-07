@@ -3,6 +3,7 @@
 Tüm notebook'lar buradaki get_spark() ile aynı konfigürasyonu kullanır;
 sürüm sabitlemesi tek bir yerde durur.
 """
+
 from __future__ import annotations
 
 import os
@@ -44,7 +45,10 @@ def get_spark(app_name: str, extra_conf: dict | None = None) -> SparkSession:
         SparkSession.builder.appName(app_name)
         .master(os.environ.get("SPARK_MASTER", "local[*]"))
         .config("spark.driver.memory", os.environ.get("SPARK_DRIVER_MEMORY", "4g"))
-        .config("spark.sql.shuffle.partitions", os.environ.get("SPARK_SHUFFLE_PARTITIONS", "16"))
+        .config(
+            "spark.sql.shuffle.partitions",
+            os.environ.get("SPARK_SHUFFLE_PARTITIONS", "16"),
+        )
         .config("spark.jars.packages", ",".join(PACKAGES))
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.ui.showConsoleProgress", "false")
@@ -56,4 +60,3 @@ def get_spark(app_name: str, extra_conf: dict | None = None) -> SparkSession:
     spark.sparkContext.setLogLevel("ERROR")
     spark.sparkContext.setCheckpointDir(str(CHECKPOINTS / "graph"))
     return spark
-
