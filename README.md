@@ -1,24 +1,23 @@
 # YMH421 Büyük Veri Analitiği: Apache Spark ile Illicit Bitcoin İşlem Analizi
 
-Beş aşamanın tamamı **Elliptic++** veri seti üzerinde yürütülüyor. Veri seti Bitcoin işlem grafını (203.769 işlem, 234.355 BTC akışı, 49 zaman adımı) ve cüzdan grafını (822.942 adres, 2.87M adres-adres kenarı) içeriyor; işlemler illicit, licit veya unknown olarak etiketli.
+Beş aşamanın tamamı **Elliptic++** veri seti üzerinde yürütülüyor. Veri seti Bitcoin işlem grafını (203.769 işlem, 234.355 BTC akışı, 49 zaman adımı) ve cüzdan (adres) özelliklerini içeriyor; işlemler illicit, licit veya unknown olarak etiketli.
 
 | # | Aşama | Notebook | Spark bileşeni | Özet bulgu |
 |---|---|---|---|---|
-| 1 | Ön işleme + MapReduce | `01_preprocessing_mapreduce.ipynb` | DataFrame, **RDD** (`flatMap`, `reduceByKey`) | Cüzdan tablosunun %27'si kopya satır; 965 işlemde 17 özellik birlikte eksik; `reduceByKey` ve `groupByKey` shuffle farkı anahtar kardinalitesine bağlı |
-| 2 | Makine öğrenmesi | `02_mllib_classification.ipynb` | **MLlib** (Pipeline, RF, LR, Imputer) | Zamansal bölmede illicit F1 = 0.82; 43. adımdan sonra 0.03'e düşüyor (concept drift); aynı oranda rastgele bölme skoru +0.12 şişiriyor |
-| 3 | Gerçek zamanlı akış | `03_structured_streaming.ipynb` + `streaming/producer.py` | **Structured Streaming** + **Kafka** | Canlı skorlama, olay zamanı pencereleri ve watermark, exactly-once file sink, checkpoint kurtarma |
-| 4 | SQL analizi | `04_spark_sql.ipynb` | **Spark SQL** (7 sorgu, JOIN, CTE, window) | Illicit -> illicit homofilisi taban oranın 5 katı; cüzdan etiketleri işlem etiketlerinden deterministik türetilmiş |
-| 5 | Graf analizi | `05_graphframes.ipynb` | **GraphFrames** (degree, CC, PageRank, motif) | Illicit -> illicit zincirinde üçüncü halkanın illicit olma olasılığı yol bazında 24.5 kat, tekil hedef düğüm bazında 14.9 kat; adres grafı scale-free |
+| 1 | Ön işleme + MapReduce | `01_preprocessing_mapreduce.ipynb` | DataFrame, **RDD** (`flatMap`, `reduceByKey`) | Cüzdan tablosunun %27'si kopya satır; 965 işlemde 17 özellik birlikte eksik; MapReduce ile hesaplanan dereceler veri setiyle %100 örtüşüyor |
+| 2 | Makine öğrenmesi | `02_mllib_classification.ipynb` | **MLlib** (Pipeline, Imputer, StandardScaler, RF, LR) | Zamansal bölmede Random Forest illicit F1 = 0.82 (LR 0.39); 43. adımdan sonra 0.03'e düşüyor (concept drift) |
+| 3 | Gerçek zamanlı akış | `03_structured_streaming.ipynb` + `streaming/producer.py` | **Structured Streaming** + **Kafka** | Canlı skorlama, filtreleme ve 30 sn pencereli toplulaştırma; alarm oranı 43. adımda %7.6'dan %2.4'e düşüyor |
+| 4 | SQL analizi | `04_spark_sql.ipynb` | **Spark SQL** (5 analiz sorusu, JOIN, CTE, window) | Illicit -> illicit homofilisi taban oranın 5 katı; 43. adımdan sonra illicit işlemlerin profili değişiyor |
+| 5 | Graf analizi | `05_graphframes.ipynb` | **GraphFrames** (degree, CC, PageRank, motif) | Illicit -> illicit zincirinde üçüncü halkanın illicit olma olasılığı 0.835 (taban oranın 24.6 katı); her bağlı bileşen tek bir zaman adımı |
 
 ```
-                 +------------------------ data/raw (CSV, 1.6 GB) ------------------------+
+                 +--------------------------- data/raw (4 CSV) ---------------------------+
                  v                                                                        |
-  01  ön işleme + MapReduce --> data/processed (Parquet, ~500 MB) --+--> 02 MLlib --> models/rf_illicit
+  01  ön işleme + MapReduce --> data/processed (Parquet, ~130 MB) --+--> 02 MLlib --> models/rf_illicit
                                                                     +--> 04 Spark SQL           |
                                                                     +--> 05 GraphFrames         |
                                                                     |                           v
-  streaming/producer.py --JSON--> Kafka "btc-tx" --> 03 Structured Streaming (feature store join + model)
-                                                                    +--> data/stream_out/alerts (Parquet)
+  streaming/producer.py --JSON--> Kafka "btc-tx" --> 03 Structured Streaming (statik tablo join + model)
 ```
 
 ---
@@ -30,7 +29,7 @@ Beş aşamanın tamamı **Elliptic++** veri seti üzerinde yürütülüyor. Veri
 Gereksinimler: Docker Engine / Desktop (Compose v2) ve en az 8 GB RAM.
 
 ```bash
-# 1) Veriyi indir (~1.6 GB, SHA-256 doğrulamalı)
+# 1) Veriyi indir (4 CSV dosyası, SHA-256 doğrulamalı)
 ./scripts/download_data.sh
 
 # 2) Kafka (KRaft) ve JupyterLab/Spark konteynerlerini başlat
@@ -67,26 +66,26 @@ NixOS üzerinde `flake.nix` ile `nix develop` kabuğuna girip `kafka-up` / `kafk
 
 | Sıra | Notebook | Ürettiği çıktı | Süre* |
 |---|---|---|---|
-| 1 | `01_preprocessing_mapreduce` | `data/processed/*` | ~5 dk |
-| 2 | `02_mllib_classification` | `models/rf_illicit` | ~6 dk |
-| 3 | `03_structured_streaming` | `data/stream_out/alerts` | demo süresi |
-| 4 | `04_spark_sql` | - | ~3 dk |
-| 5 | `05_graphframes` | - | ~5 dk |
+| 1 | `01_preprocessing_mapreduce` | `data/processed/*` | ~1 dk |
+| 2 | `02_mllib_classification` | `models/rf_illicit` | ~1 dk |
+| 3 | `03_structured_streaming` | - (memory tabloları) | demo süresi (varsayılan 230 sn) |
+| 4 | `04_spark_sql` | - | ~20 sn |
+| 5 | `05_graphframes` | - | ~35 sn |
 
-\* Süreler 2 çekirdek / 8 GB RAM ortamında ölçüldü; daha yüksek çekirdek sayısında çok daha kısa sürer. 4 ve 5 numaralı notebook'lar 1'den sonra herhangi bir sırada çalışır. Her notebook kendi `SparkSession` nesnesini açıp sonunda kapatır; bellek sıkışmaması için aynı anda tek notebook çalıştırın.
+\* Süreler 16 iş parçacıklı geliştirme ortamında ölçüldü; düşük çekirdekli kurulumlarda daha uzun sürebilir. 4 ve 5 numaralı notebook'lar 1'den sonra herhangi bir sırada çalışır. Her notebook kendi `SparkSession` nesnesini açıp sonunda kapatır; bellek sıkışmaması için aynı anda tek notebook çalıştırın.
 
 ## 3. Canlı streaming demosu
 
-1. **JupyterLab:** `03_structured_streaming.ipynb` dosyasını 4. bölümdeki "Canlı pano" hücresine kadar çalıştırın (topic sıfırlanır, iki sorgu başlar).
+1. **JupyterLab:** `03_structured_streaming.ipynb` dosyasını 4. bölümdeki "Canlı pano" hücresine kadar çalıştırın (iki streaming sorgusu başlar ve Kafka'yı dinler).
 2. **Terminal:** Producer'ı başlatın:
 ```bash
 docker compose exec jupyter python streaming/producer.py --from-step 40 --rate 300 --step-pause 3
 ```
-3. **Canlı pano:** Pano hücresini çalıştırın. Her 5 saniyede bir sorgu hızları, watermark tarafından atılan kayıtlar, son alarmlar, 30 saniyelik olay zamanı pencereleri ve adım bazlı model metrikleri yenilenir. `--from-step 40` ile başlatıldığında 43. adımdaki düşüş birkaç dakika içinde görünür.
+3. **Canlı pano:** Pano hücresini çalıştırın. Her 5 saniyede bir son batch bilgisi, 30 saniyelik pencere x zaman adımı tablosu ve son alarmlar yenilenir. `--from-step 40` ile başlatıldığında 43. adımdaki alarm oranı düşüşü birkaç dakika içinde görünür.
 
-Producer seçenekleri: `--rate` (mesaj/sn), `--from-step` / `--to-step`, `--late-ratio` (varsayılan 0.02), `--late-seconds` (varsayılan 150 sn, watermark 60 sn), `--limit`.
+Producer seçenekleri: `--rate` (mesaj/sn), `--from-step` / `--to-step`, `--step-pause` (adımlar arası bekleme), `--limit`. Daha kısa canlı demo için `--from-step 40 --rate 600 --step-pause 2` (~100 sn) kullanılabilir.
 
-Host makineden Docker Kafka'ya bağlanmak için `--bootstrap localhost:9094` verin. Producer'ı notebook içinden otomatik başlatmak için `DEMO_EMBEDDED_PRODUCER=1` kullanın.
+Host makineden Docker Kafka'ya bağlanmak için `--bootstrap localhost:9094` verin.
 
 Kafka mesajlarını terminalden görmek için:
 ```bash
@@ -111,14 +110,13 @@ JVM paket koordinatları `common/spark_utils.py` içindeki `PACKAGES` listesinde
 ```
 ├── notebooks/                    5 aşama (kayıtlı çıktılarıyla)
 ├── streaming/producer.py         Kafka producer (test adımlarını canlı akış gibi oynatır)
-├── common/spark_utils.py         SparkSession, yollar, sürüm sabitleri, shuffle metrikleri
+├── common/spark_utils.py         SparkSession, yollar, sürüm sabitleri
 ├── scripts/download_data.sh      veri indirme ve SHA-256 doğrulama
 ├── Dockerfile, docker-compose.yml, requirements.txt, flake.nix
 ├── data/raw/                     ham CSV dosyaları (git'e eklenmez)
 ├── data/processed/               Aşama 1 Parquet çıktıları
-├── data/stream_out/              Aşama 3 alarm Parquet çıktıları
 ├── models/                       Aşama 2 modeli ve metadata
-└── checkpoints/                  streaming ve graf checkpoint dizinleri
+└── checkpoints/                  GraphFrames checkpoint dizini
 ```
 
 ## 6. Sorun giderme
@@ -128,7 +126,6 @@ JVM paket koordinatları `common/spark_utils.py` içindeki `PACKAGES` listesinde
 | `ClassNotFoundException: org.graphframes...` | JVM paketi ile PySpark sürümü uyumsuz. `common/spark_utils.py` içindeki `PACKAGES` sürümünü kontrol edin. |
 | `Failed to find data source: kafka` | `spark-sql-kafka` paketi yüklenmemiş veya sürüm farklı. İlk çalıştırmada Maven erişimi gerekir; Docker imajında hazır gelir. |
 | Streaming veri almıyor | Producer çalışıyor mu ve `KAFKA_BOOTSTRAP` doğru mu kontrol edin (Docker içi `kafka:9092`, host `localhost:9094`). |
-| `This query does not support recovering from checkpoint` | Notebook 03'ün ilk hücresi checkpoint klasörünü temizler; hücreleri baştan çalıştırın. |
 | `OutOfMemoryError` / kernel kapanıyor | `SPARK_DRIVER_MEMORY` değerini artırın ve aynı anda tek notebook çalıştırın. |
 | İndirmede SHA uyuşmazlığı | GitHub LFS kotası dolmuş olabilir. Veriyi [EllipticPlusPlus](https://github.com/git-disl/EllipticPlusPlus) Google Drive bağlantısından indirip doğrudan `data/raw/` altına koyun. |
 
@@ -137,10 +134,10 @@ JVM paket koordinatları `common/spark_utils.py` içindeki `PACKAGES` listesinde
 | Yönerge maddesi | Nerede |
 |---|---|
 | Veri yükleme, eksik/hatalı veri, tekrar, tip, filtre, dönüşüm, ölçekleme ve etkileri | `01` (Bölüm 1-2.5, önce/sonra tabloları) |
-| RDD ile `map` / `flatMap` / `reduceByKey`, Map ve Reduce açıklamaları | `01` (MR-1..MR-4) |
-| MLlib ile model, özellik hazırlama, değerlendirme metrikleri ve yorum | `02` (scikit-learn kullanılmadı) |
-| Producer -> message broker -> Structured Streaming; filtreleme, dönüşüm, toplulaştırma | `03` + `streaming/producer.py` |
-| Temp view üzerinde en az 5 sorgu (SELECT/WHERE/GROUP BY/ORDER BY/JOIN/fonksiyonlar) | `04` (7 sorgu + `EXPLAIN`) |
+| RDD ile `map` / `flatMap` / `reduceByKey`, Map ve Reduce açıklamaları | `01` (MR-1: degree, MR-2: zaman adımı x sınıf sayımı) |
+| MLlib ile model, özellik hazırlama, değerlendirme metrikleri ve yorum | `02` (RF + LR, precision/recall/F1/accuracy/AUC-PR; scikit-learn kullanılmadı) |
+| Producer -> message broker -> Structured Streaming; filtreleme, dönüşüm, toplulaştırma | `03` + `streaming/producer.py` (filtre: alarm sorgusu, dönüşüm: `from_json` + özellikler, toplulaştırma: pencere sorgusu) |
+| Temp view üzerinde en az 5 sorgu (SELECT/WHERE/GROUP BY/ORDER BY/JOIN/fonksiyonlar) | `04` (S1-S5) |
 | GraphFrames ile düğüm/kenar tanımı ve graf algoritmaları | `05` (degree, connected components, PageRank, motif) |
 | Kütüphane, bağımlılık ve sürümler | Bu dosya (Bölüm 4), `requirements.txt`, `Dockerfile` |
 

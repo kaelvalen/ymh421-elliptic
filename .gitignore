@@ -1,9 +1,12 @@
 data/raw/*
 data/processed/
 data/stream_out/
+models/
 checkpoints/
+spark-warehouse/
 __pycache__/
 .ipynb_checkpoints/
 .venv/
 !data/raw/.gitkeep
 .kafka/
+.pi/

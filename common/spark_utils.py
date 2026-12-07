@@ -5,9 +5,7 @@ sürüm sabitlemesi tek bir yerde durur.
 """
 from __future__ import annotations
 
-import json
 import os
-import urllib.request
 from pathlib import Path
 
 from pyspark.sql import SparkSession
@@ -59,25 +57,3 @@ def get_spark(app_name: str, extra_conf: dict | None = None) -> SparkSession:
     spark.sparkContext.setCheckpointDir(str(CHECKPOINTS / "graph"))
     return spark
 
-
-def stage_metrics(spark: SparkSession, last_n: int = 5, min_stage_id: int | None = None) -> list[dict]:
-    """Spark UI REST API'sinden son tamamlanan stage'lerin shuffle metriklerini okur."""
-    sc = spark.sparkContext
-    if not sc.uiWebUrl:
-        return []
-    url = f"http://localhost:{sc.uiWebUrl.rsplit(':', 1)[1]}/api/v1/applications/{sc.applicationId}/stages?status=complete"
-    with urllib.request.urlopen(url) as r:
-        stages = json.load(r)
-    if min_stage_id is not None:
-        stages = [s for s in stages if s["stageId"] > min_stage_id]
-    stages.sort(key=lambda s: s["stageId"], reverse=True)
-    return [
-        {
-            "stageId": s["stageId"],
-            "name": s["name"][:60],
-            "shuffleWriteKB": round(s["shuffleWriteBytes"] / 1e3, 1),
-            "shuffleReadKB": round(s["shuffleReadBytes"] / 1e3, 1),
-            "durationMs": s.get("executorRunTime"),
-        }
-        for s in stages[:last_n]
-    ]

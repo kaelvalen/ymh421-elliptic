@@ -2,6 +2,9 @@ data/
 checkpoints/
 models/
 .venv/
+.kafka/
+.pi/
+**/spark-warehouse/
 **/__pycache__/
 **/.ipynb_checkpoints/
 .git/
