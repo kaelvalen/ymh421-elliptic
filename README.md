@@ -77,7 +77,7 @@ NixOS üzerinde `flake.nix` ile `nix develop` kabuğuna girip `kafka-up` / `kafk
 
 ## 3. Canlı streaming demosu
 
-1. **JupyterLab:** `03_structured_streaming.ipynb` dosyasını 4. bölümdeki "Canlı pano" hücresine kadar çalıştırın (topic sıfırlanır, üç sorgu başlar).
+1. **JupyterLab:** `03_structured_streaming.ipynb` dosyasını 4. bölümdeki "Canlı pano" hücresine kadar çalıştırın (topic sıfırlanır, iki sorgu başlar).
 2. **Terminal:** Producer'ı başlatın:
 ```bash
 docker compose exec jupyter python streaming/producer.py --from-step 40 --rate 300 --step-pause 3
