@@ -5,7 +5,7 @@ Her mesaj yalnızca işlemin "zincirde görünen" ham alanlarını taşır; tam 
 Spark tarafında stream-static join ile feature tablosundan eklenir.
 
 Kullanım:
-    python streaming/producer.py --rate 300 --step-pause 5
+    terminalde "docker compose exec jupyter python streaming/producer.py --from-step 40 --rate 600 --step-pause 2"
 """
 
 from __future__ import annotations
