@@ -1,0 +1,8 @@
+[lint]
+ignore = [
+    "RUF001",  # ambiguous-unicode-character-string (string içi Türkçe karakterler)
+    "RUF002",  # ambiguous-unicode-character-docstring (docstring içi Türkçe karakterler)
+    "RUF003",  # ambiguous-unicode-character-comment (yorum içi Türkçe karakterler)
+    "PLC2401", # non-ascii-name (Türkçe değişken/fonksiyon adları)
+    "PLC2403", # non-ascii-import-name (Türkçe import takma adları)
+]
