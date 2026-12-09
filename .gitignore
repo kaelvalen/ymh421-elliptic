@@ -10,3 +10,6 @@ __pycache__/
 !data/raw/.gitkeep
 .kafka/
 .pi/
+
+docs
+settings.json
