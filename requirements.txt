@@ -10,3 +10,5 @@ jupyterlab==4.6.6
 ipykernel==7.4.0
 nbconvert==7.17.2
 setuptools==84.0.0      # Python >=3.12: pyspark.ml distutils import ediyor
+networkx==3.7
+scipy==1.18.1
