@@ -13,3 +13,4 @@ __pycache__/
 
 docs
 settings.json
+.env
